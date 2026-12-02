@@ -33,6 +33,19 @@ const utilisateurs = [
   { id: 2, username: 'bob', email: 'bob@example.com' },
   { id: 3, username: 'charlie', email: 'charlie@example.com' },
 ];
+const categories = [
+  { id: 1, nom: 'Action' },
+  { id: 2, nom: 'Aventure' },
+  { id: 3, nom: 'RPG' },
+];
+
+const jeux = [
+  { id: 1, libelle: 'The Legend of Zelda: Breath of the Wild', categorie: categories[1], prix: '5000.00', coverTitle: 'Zelda' },
+  { id: 2, libelle: 'God of War', categorie: categories[0], prix: '4500.00', coverTitle: 'God of War' },
+  { id: 3, libelle: 'Red Dead Redemption 2', categorie: categories[1], prix: '5500.00', coverTitle: 'RDR2' },
+  { id: 4, libelle: 'Super Mario Odyssey', categorie: categories[1], prix: '4800.00', coverTitle: 'Mario' },
+  { id: 5, libelle: 'The Witcher 3: Wild Hunt', categorie: categories[2], prix: '6000.00', coverTitle: 'Witcher 3' },
+];
 
 /* ------------------------------------------------------------------ */
 /*  Outils                                                             */
@@ -104,6 +117,19 @@ async function router(req, res) {
     const user = { id, username: corps.username, email: corps.email };
     utilisateurs.push(user);
     return envoyer(res, 201, user);
+  }
+
+  // GET /api/jeux
+  if (m === 'GET' && chemin === '/api/jeux') {
+    return envoyer(res, 200, jeux);
+  }
+
+  // GET /api/jeux/:id
+  if (m === 'GET' && chemin.startsWith('/api/jeux/')) {
+    const id = Number(chemin.split('/').pop());
+    const jeu = jeux.find((j) => j.id === id);
+    if (!jeu) return envoyer(res, 404, { message: `Jeu ${id} non trouvé.` });
+    return envoyer(res, 200, jeu);
   }
 
   return envoyer(res, 404, { message: `Route inconnue : ${m} ${chemin}` });

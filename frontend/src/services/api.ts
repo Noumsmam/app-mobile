@@ -1,4 +1,4 @@
-import type { User } from '../types/flash';
+import type { User, Jeu } from '../types/flash';
 
 export interface HelloResponse {
   message: string;
@@ -121,7 +121,20 @@ export async function createUtilisateur(username: string, email: string): Promis
   if (!response.ok) {
     throw new Error(`L'API a répondu avec le statut ${response.status}.`);
   }
-  
+
   const data = await response.json();
   return data as User;
+}
+
+export async function getJeux(): Promise<Jeu[]> {
+  const response = await fetch(`${apiUrl}/jeux`, {
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`L'API a répondu avec le statut ${response.status}.`);
+  }
+
+  const data = await response.json();
+  return data as Jeu[];
 }
