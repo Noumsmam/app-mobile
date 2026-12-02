@@ -103,3 +103,25 @@ export async function getUtilisateurByEmail(email: string): Promise<User | null>
 
   return retour;
 }
+
+export async function createUtilisateur(username: string, email: string): Promise<User> {
+  const response = await fetch(`${apiUrl}/utilisateurs`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ username, email }),
+  });
+
+  if (response.status === 409) {
+    throw new Error(`Utilisateur avec email ${email} existe déjà.`);
+  }
+
+  if (!response.ok) {
+    throw new Error(`L'API a répondu avec le statut ${response.status}.`);
+  }
+  
+  const data = await response.json();
+  return data as User;
+}

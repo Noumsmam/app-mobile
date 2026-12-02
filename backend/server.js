@@ -14,6 +14,11 @@ const { URL } = require('url');
 
 const PORT = process.env.PORT || 3000;
 const LATENCE_MS = Number(process.env.LATENCE_MS || 300); // simule un réseau mobile
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
 
 // Fiche 05 : la « version 2 » de l'API renomme le champ `nom` des plats en `libelle`.
 //   npm run start:v2      (ou : node server.js --v2)
@@ -38,9 +43,7 @@ function envoyer(res, statut, donnees) {
   setTimeout(() => {
     res.writeHead(statut, {
       'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      ...CORS_HEADERS,
     });
     res.end(corps);
   }, LATENCE_MS);
@@ -67,6 +70,11 @@ async function router(req, res) {
   const m = req.method;
   let r;
 
+  if (m === 'OPTIONS') {
+    res.writeHead(204, CORS_HEADERS);
+    return res.end();
+  }
+
   // GET /api/hello
   if (m === 'GET' && chemin === '/api/hello') return envoyer(res, 200, { message: 'Hello, World!' });
 
@@ -85,6 +93,19 @@ async function router(req, res) {
     return envoyer(res, 200, retour);
   }
 
+  // POST /api/utilisateurs
+  if (m === 'POST' && chemin === '/api/utilisateurs') {
+    const corps = await lireCorps(req);
+    if (!corps || !corps.username || !corps.email) return envoyer(res, 400, { message: 'Corps invalide.' });
+    if (utilisateurs.some((u) => u.email === corps.email)) {
+      return envoyer(res, 409, { message: `Utilisateur avec email ${corps.email} existe déjà.` });
+    }
+    const id = utilisateurs.length ? Math.max(...utilisateurs.map((u) => u.id)) + 1 : 1;
+    const user = { id, username: corps.username, email: corps.email };
+    utilisateurs.push(user);
+    return envoyer(res, 201, user);
+  }
+
   return envoyer(res, 404, { message: `Route inconnue : ${m} ${chemin}` });
 }
 
@@ -99,4 +120,5 @@ http.createServer((req, res) => {
   console.log('Routes : GET /api/utilisateurs');
   console.log('Routes : GET /api/utilisateurs/:id');
   console.log('Routes : GET /api/utilisateurs?email=...');
+  console.log('Routes : POST /api/utilisateurs');
 });

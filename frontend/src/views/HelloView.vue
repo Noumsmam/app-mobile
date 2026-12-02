@@ -13,7 +13,7 @@
               <ion-button @click="chargerMessage">Réessayer</ion-button>
             </template>
             <template v-else>
-              <p class="api-message">{{ message }}</p>
+              <p class="api-message">{{ user?.username }}</p>
               <p class="api-status">Statut : {{ status }}</p>
             </template>
           </ion-card-content>
@@ -34,11 +34,15 @@ import {
   IonSpinner,
 } from '@ionic/vue';
 import { getHello } from '@/services/api';
+import type { User } from '../types/flash';
+import { useUser } from '../composables/useUser';
 
 const message = ref('');
 const status = ref('');
 const loading = ref(true);
 const error = ref('');
+
+const { user } = useUser();
 
 async function chargerMessage(): Promise<void> {
   loading.value = true;

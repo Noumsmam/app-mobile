@@ -72,7 +72,7 @@
 
             <p class="signup-prompt">
               Vous n’avez pas encore de compte ?
-              <a href="#" @click.prevent>Créer un compte</a>
+              <a href="/signup">Créer un compte</a>
             </p>
           </div>
 
@@ -102,7 +102,7 @@ const { user } = useUser();
 
 async function testLogin() {
   try {
-    const utilisateurs = await getUtilisateurByEmail(email.value);
+    const utilisateurs: User | null = await getUtilisateurByEmail(email.value);
     if (utilisateurs) {
       user.value = utilisateurs;
       router.push({ name: 'home' });
