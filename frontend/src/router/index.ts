@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from '@ionic/vue-router';
 import HelloView from '@/views/HelloView.vue';
 import LoginView from '@/views/login.vue';
 import SignupView from '@/views/signup.vue';
+import { useUser } from '@/composables/useUser';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -24,6 +25,10 @@ const router = createRouter({
       path: '/home',
       name: 'home',
       component: HelloView,
+      beforeEnter: () => {
+        const { user } = useUser();
+        return user.value ? true : { name: 'login' };
+      },
     },
   ],
 });
