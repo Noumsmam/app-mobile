@@ -1,0 +1,79 @@
+/*
+ * Mini-API « Gargote » pour le TP Ionic.
+ * Aucune dépendance : lancer avec   node server.js
+ * Écoute sur http://localhost:3000/api
+ *
+ * Les données vivent en mémoire : un redémarrage remet tout à zéro.
+ *
+ * ATTENTION, comme une vraie API branchée sur PostgreSQL, les montants
+ * arrivent sous forme de CHAÎNES ("5000.00") et non de nombres.
+ * C'est volontaire : vous verrez pourquoi dans la fiche 05.
+ */
+const http = require('http');
+const { URL } = require('url');
+
+const PORT = process.env.PORT || 3000;
+const LATENCE_MS = Number(process.env.LATENCE_MS || 300); // simule un réseau mobile
+
+// Fiche 05 : la « version 2 » de l'API renomme le champ `nom` des plats en `libelle`.
+//   npm run start:v2      (ou : node server.js --v2)
+const API_VERSION = process.argv.includes('--v2') ? '2' : '1';
+
+/* ------------------------------------------------------------------ */
+/*  Données                                                            */
+/* ------------------------------------------------------------------ */
+
+
+/* ------------------------------------------------------------------ */
+/*  Outils                                                             */
+/* ------------------------------------------------------------------ */
+
+function envoyer(res, statut, donnees) {
+  const corps = donnees === undefined ? '' : JSON.stringify(donnees);
+  setTimeout(() => {
+    res.writeHead(statut, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    res.end(corps);
+  }, LATENCE_MS);
+}
+
+function lireCorps(req) {
+  return new Promise((resolve) => {
+    let brut = '';
+    req.on('data', (morceau) => (brut += morceau));
+    req.on('end', () => {
+      if (!brut) return resolve({});
+      try { resolve(JSON.parse(brut)); } catch { resolve(null); }
+    });
+  });
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  Routes                                                             */
+/* ------------------------------------------------------------------ */
+async function router(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const chemin = url.pathname.replace(/\/+$/, '');
+  const m = req.method;
+  let r;
+
+  // GET /api/hello
+  if (m === 'GET' && chemin === '/api/hello') return envoyer(res, 200, { message: 'Hello, World!' });
+
+  return envoyer(res, 404, { message: `Route inconnue : ${m} ${chemin}` });
+}
+
+http.createServer((req, res) => {
+  router(req, res).catch((e) => {
+    console.error(e);
+    envoyer(res, 500, { message: 'Erreur interne.' });
+  });
+}).listen(PORT, () => {
+  console.log(`API Flash (version ${API_VERSION}) prête sur http://localhost:${PORT}/api`);
+  console.log('Routes : GET /api/hello');
+});
