@@ -23,6 +23,11 @@ const API_VERSION = process.argv.includes('--v2') ? '2' : '1';
 /*  Données                                                            */
 /* ------------------------------------------------------------------ */
 
+const utilisateurs = [
+  { id: 1, username: 'alice', email: 'alice@example.com' },
+  { id: 2, username: 'bob', email: 'bob@example.com' },
+  { id: 3, username: 'charlie', email: 'charlie@example.com' },
+];
 
 /* ------------------------------------------------------------------ */
 /*  Outils                                                             */
@@ -65,6 +70,21 @@ async function router(req, res) {
   // GET /api/hello
   if (m === 'GET' && chemin === '/api/hello') return envoyer(res, 200, { message: 'Hello, World!' });
 
+  // GET /api/utilisateurs/:id
+  if (m === 'GET' && chemin.startsWith('/api/utilisateurs/')) {
+    const id = Number(chemin.split('/').pop());
+    const user = utilisateurs.find((u) => u.id === id);
+    if (!user) return envoyer(res, 404, { message: `Utilisateur ${id} non trouvé.` });
+    return envoyer(res, 200, user);
+  }
+
+  // GET /api/utilisateurs       ?email='alice'
+  if (m === 'GET' && chemin === '/api/utilisateurs') {
+    const email = url.searchParams.get('email');
+    const retour = email ? utilisateurs.filter((u) => u.email === email) : utilisateurs;
+    return envoyer(res, 200, retour);
+  }
+
   return envoyer(res, 404, { message: `Route inconnue : ${m} ${chemin}` });
 }
 
@@ -76,4 +96,7 @@ http.createServer((req, res) => {
 }).listen(PORT, () => {
   console.log(`API Flash (version ${API_VERSION}) prête sur http://localhost:${PORT}/api`);
   console.log('Routes : GET /api/hello');
+  console.log('Routes : GET /api/utilisateurs');
+  console.log('Routes : GET /api/utilisateurs/:id');
+  console.log('Routes : GET /api/utilisateurs?email=...');
 });

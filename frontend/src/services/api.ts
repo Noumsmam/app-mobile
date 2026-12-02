@@ -1,3 +1,5 @@
+import type { User } from '../types/flash';
+
 export interface HelloResponse {
   message: string;
 }
@@ -28,4 +30,76 @@ export async function getHello(): Promise<HelloResponse> {
   }
 
   return data;
+}
+
+function isUserArray(value: unknown): value is User[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (user) =>
+        typeof user === 'object' &&
+        user !== null &&
+        'id' in user &&
+        typeof user.id === 'number' &&
+        'username' in user &&
+        typeof user.username === 'string' &&
+        'email' in user &&
+        typeof user.email === 'string'
+    )
+  );
+}
+
+export async function getUtilisateurs(userId: number | null = null): Promise<User[]>  {
+  const retour: User[] = [];
+  if (userId === null) {
+    const response = await fetch(`${apiUrl}/utilisateurs`, {
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(`L'API a répondu avec le statut ${response.status}.`);
+    }
+
+    const data = await response.json();
+    if (!isUserArray(data)) {
+      throw new Error("La réponse de l'API n'a pas le format attendu.");
+    }
+    retour.values = data.values;
+  }
+
+  if (userId !== null) {
+    const response = await fetch(`${apiUrl}/utilisateurs/${userId}`, {
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(`L'API a répondu avec le statut ${response.status}.`);
+    }
+
+    const data = await response.json();
+    if (!isUserArray(data)) {
+      throw new Error("La réponse de l'API n'a pas le format attendu.");
+    }
+    retour.values = data.values;
+  }
+
+  return retour;
+}
+
+export async function getUtilisateurByEmail(email: string): Promise<User | null> {
+  const response = await fetch(`${apiUrl}/utilisateurs?email=${email}`, {
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`L'API a répondu avec le statut ${response.status}.`);
+  }
+
+  const data = await response.json();
+  if (data.length === 0) {
+    return null
+  }
+  const retour: User = data[0];
+
+  return retour;
 }
