@@ -15,19 +15,52 @@
             <section class="items-card" aria-labelledby="items-title">
               <div class="section-heading">
                 <h2 id="items-title">Articles du panier</h2>
-                <span>{{ cartItems.length }} articles</span>
+                <div class="cart-actions">
+                  <span>{{ panierLignes.length }} articles</span>
+                  <button
+                    class="clear-cart-button"
+                    type="button"
+                    :disabled="panierLignes.length === 0"
+                    @click="viderPanier"
+                  >
+                    Vider le panier
+                  </button>
+                </div>
               </div>
 
-              <article v-for="(item, index) in cartItems" :key="item.id" class="cart-item">
-                <div class="item-cover" :class="item.coverColor" aria-hidden="true">
-                  {{ item.initials }}
+              <article v-for="(item, index) in panierLignes" :key="item.id" class="cart-item">
+                <div class="item-cover" :class="coverColors[index % coverColors.length]" aria-hidden="true">
+                  {{ item.jeu.libelle }}
                 </div>
                 <div class="item-details">
-                  <p class="item-platform">{{ item.platform }}</p>
-                  <h3>{{ item.name }}</h3>
-                  <p class="item-quantity">Quantité : {{ item.quantity }}</p>
+                  <h3>{{ item.jeu.libelle }}</h3>
+                  <div
+                    class="quantity-control"
+                    role="group"
+                    :aria-label="`Quantité de ${item.jeu.libelle}`"
+                  >
+                    <ion-button
+                      class="quantity-button"
+                      fill="solid"
+                      type="button"
+                      :aria-label="`Retirer un ${item.jeu.libelle} du panier`"
+                      @click="reduireQuantite(item)"
+                    >
+                      <ion-icon :icon="removeOutline" aria-hidden="true" />
+                    </ion-button>
+                    <span class="quantity-value">{{ item.quantite }}</span>
+                    <ion-button
+                      class="quantity-button"
+                      fill="solid"
+                      type="button"
+                      :aria-label="`Ajouter un ${item.jeu.libelle} au panier`"
+                      @click="ajouterAuPanier(item)"
+                    >
+                      <ion-icon :icon="addOutline" aria-hidden="true" />
+                    </ion-button>
+                  </div>
                 </div>
-                <p class="item-price">{{ formatAriary(item.price * item.quantity) }}</p>
+                <p class="item-price">{{ formatAriary(Number(item.jeu.prix) * item.quantite) }}</p>
               </article>
             </section>
 
@@ -57,35 +90,16 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonPage } from '@ionic/vue';
-import { computed } from 'vue';
+import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/vue';
+import { addOutline, removeOutline } from 'ionicons/icons';
 import AppTopbar from '../components/AppTopbar.vue';
 import { formatAriary } from '../utils/format';
+import { usePanier } from '@/composables/usePanier.ts';
 
-const cartItems = [
-  {
-    id: 1,
-    name: 'Stellar Odyssey',
-    platform: 'PC · Action-aventure',
-    initials: 'SO',
-    coverColor: 'cover-blue',
-    price: 89_000,
-    quantity: 1,
-  },
-  {
-    id: 2,
-    name: 'Kingdom of Ashes',
-    platform: 'PlayStation 5 · RPG',
-    initials: 'KA',
-    coverColor: 'cover-violet',
-    price: 120_000,
-    quantity: 1,
-  },
-];
+const { ajouterAuPanier, panierLignes, reduireQuantite, total, viderPanier } = usePanier();
 
-const total = computed(() =>
-  cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
-);
+const coverColors = ['cover-blue', 'cover-pink', 'cover-gold', 'cover-green', 'cover-violet', 'cover-orange'] as const;
+
 </script>
 
 <style scoped>
@@ -178,6 +192,7 @@ const total = computed(() =>
   align-items: center;
   display: flex;
   justify-content: space-between;
+  gap: 1rem;
 }
 
 .section-heading h2,
@@ -188,9 +203,33 @@ const total = computed(() =>
   margin: 0;
 }
 
-.section-heading > span {
+.cart-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.8rem;
+}
+
+.cart-actions > span {
   color: #777e90;
   font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.clear-cart-button {
+  background: transparent;
+  border: 0;
+  color: #5263b8;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.4rem 0;
+  white-space: nowrap;
+}
+
+.clear-cart-button:disabled {
+  color: #a6aaba;
+  cursor: not-allowed;
 }
 
 .cart-item {
@@ -218,8 +257,24 @@ const total = computed(() =>
   background: linear-gradient(145deg, #6fc9e6, #263d9e 68%, #111a3d);
 }
 
+.cover-pink {
+  background: linear-gradient(145deg, #f8a7a5, #893d8e 55%, #271b54);
+}
+
+.cover-gold {
+  background: linear-gradient(145deg, #f5c879, #b45b35 54%, #32203b);
+}
+
+.cover-green {
+  background: linear-gradient(145deg, #b6d790, #3f806f 55%, #1c344b);
+}
+
 .cover-violet {
   background: linear-gradient(145deg, #b5a5fc, #5d50aa 54%, #202449);
+}
+
+.cover-orange {
+  background: linear-gradient(145deg, #ffc879, #e46b4f 52%, #633465);
 }
 
 .item-details {
@@ -239,10 +294,38 @@ const total = computed(() =>
   margin: 0;
 }
 
-.item-quantity {
-  color: #777e90;
-  font-size: 0.7rem;
-  margin: 0.45rem 0 0;
+.quantity-control {
+  align-items: center;
+  display: flex;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+}
+
+.quantity-value {
+  color: #1d2336;
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-width: 1rem;
+  text-align: center;
+}
+
+.quantity-button {
+  --background: #f0f2f8;
+  --background-activated: #dfe4f4;
+  --background-hover: #e8ebf5;
+  --border-radius: 50%;
+  --color: #263d9e;
+  --padding-bottom: 0;
+  --padding-end: 0;
+  --padding-start: 0;
+  --padding-top: 0;
+  height: 1.8rem;
+  margin: 0;
+  width: 1.8rem;
+}
+
+.quantity-button ion-icon {
+  font-size: 1rem;
 }
 
 .item-price {
@@ -333,6 +416,12 @@ const total = computed(() =>
 
   .cart-item {
     gap: 0.7rem;
+  }
+
+  .cart-actions {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 0.2rem;
   }
 
   .item-cover {

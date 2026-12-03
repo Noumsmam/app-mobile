@@ -276,3 +276,11 @@ export async function getCodeRechargeByCode(code: string): Promise<number> {
   }
   return valeur;
 }
+
+export async function getJeuById(id: string): Promise<Jeu | null> {
+  const document = await getDoc(doc(db, COLLECTION_JEUX, id));
+  if (document.exists()) {
+    return toJeu(document);
+  }
+  return null;
+}

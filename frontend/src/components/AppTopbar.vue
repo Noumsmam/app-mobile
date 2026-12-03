@@ -8,6 +8,7 @@
     <div class="topbar-actions">
       <router-link class="cart-button" to="/cart" aria-label="Voir le panier">
         <ion-icon :icon="cartOutline" aria-hidden="true" />
+        <ion-badge v-if="nombreArticles > 0" color="danger" class="cart-badge">{{ nombreArticles }}</ion-badge>
       </router-link>
       <router-link class="profile-button" to="/profile">
         <ion-icon :icon="personCircleOutline" aria-hidden="true" />
@@ -26,13 +27,15 @@
 </template>
 
 <script setup lang="ts">
-import { IonButton, IonIcon } from '@ionic/vue';
+import { IonButton, IonIcon, IonBadge } from '@ionic/vue';
 import { cartOutline, logOutOutline, personCircleOutline } from 'ionicons/icons';
 import { useRouter } from 'vue-router';
 import { useUser } from '../composables/useUser';
+import { usePanier } from '../composables/usePanier';
 
 const router = useRouter();
 const { setUser } = useUser();
+const { nombreArticles } = usePanier();
 
 function deconnecter() {
   setUser(null);

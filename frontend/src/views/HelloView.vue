@@ -22,18 +22,30 @@
 
             <div class="games-grid">
               <article v-for="(game, index) in games" :key="game.id" class="game-card">
-                <div class="game-cover" :class="coverColors[index % coverColors.length]">
-                  <span class="game-cover-title">{{ game.coverTitle }}</span>
-                  <span class="cover-orb" aria-hidden="true"></span>
-                  <ion-icon class="add-game-icon" :icon="addOutline" aria-hidden="true" />
-                </div>
-                <div class="game-info">
-                  <div>
-                    <p class="game-genre">{{ game.categorie.nom }}</p>
-                    <h3>{{ game.libelle }}</h3>
+                <router-link
+                  class="game-card-link"
+                  :to="{ name: 'game-detail', params: { id: game.id } }"
+                >
+                  <div class="game-cover" :class="coverColors[index % coverColors.length]">
+                    <span class="game-cover-title">{{ game.coverTitle }}</span>
+                    <span class="cover-orb" aria-hidden="true"></span>
                   </div>
-                  <span class="game-price">{{formatAriary(Number(game.prix))}}</span>
-                </div>
+                  <div class="game-info">
+                    <div>
+                      <p class="game-genre">{{ game.categorie.nom }}</p>
+                      <h3>{{ game.libelle }}</h3>
+                    </div>
+                    <span class="game-price">{{formatAriary(Number(game.prix))}}</span>
+                  </div>
+                </router-link>
+                <ion-button
+                  class="add-game-icon"
+                  fill="clear"
+                  :aria-label="`Ajouter ${game.libelle} au panier`"
+                  @click.stop="ajouter(game, 1)"
+                >
+                  <ion-icon :icon="addOutline" aria-hidden="true" />
+                </ion-button>
               </article>
             </div>
           </section>
@@ -44,16 +56,18 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonIcon, IonPage } from '@ionic/vue';
+import { IonButton, IonContent, IonIcon, IonPage, toastController } from '@ionic/vue';
 import { addOutline } from 'ionicons/icons';
 import { onMounted, ref } from 'vue';
 import AppTopbar from '../components/AppTopbar.vue';
 import { useUser } from '../composables/useUser';
-import type { Jeu } from '../types/flash';
+import type { Jeu, PanierLigne } from '../types/flash';
 import { getJeux } from '../services/firestore';
 import { formatAriary } from '../utils/format';
+import { usePanier } from '../composables/usePanier';
 
 const { user } = useUser();
+const { ajouterAuPanier, panier, panierLignes } = usePanier();
 const games = ref<Jeu[]>([]);
 const coverColors = ['cover-blue', 'cover-pink', 'cover-gold', 'cover-green', 'cover-violet', 'cover-orange'] as const;
 
@@ -63,6 +77,29 @@ async function toutGames() {
     games.value = jeux;
   } catch (error) {
     console.error('Erreur lors de la récupération des jeux :', error);
+  }
+}
+
+async function ajouter(jeu: Jeu, quantite: number) {
+  if (jeu) {
+    const prixTotal = Number(jeu.prix) * Number(quantite);
+    const panierLigne: PanierLigne = {
+      id: Number(jeu.id),
+      panier: panier.value!,
+      jeu: jeu,
+      quantite: quantite,
+      prixTotal: prixTotal.toString(),
+    };
+    await ajouterAuPanier(panierLigne);
+    const toast = await toastController.create({
+      message: `${jeu.libelle} a été ajouté au panier.`,
+      duration: 1000,
+      position: 'top',
+      color: 'success',
+    });
+    await toast.present();
+  } else {
+    console.error('Aucun jeu disponible pour l\'ajout au panier.');
   }
 }
 
@@ -178,12 +215,19 @@ onMounted(() => {
   box-shadow: 0 0.7rem 2rem rgb(23 35 79 / 5%);
   min-width: 0;
   overflow: hidden;
+  position: relative;
   transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
 .game-card:hover {
   box-shadow: 0 1rem 2.5rem rgb(23 35 79 / 12%);
   transform: translateY(-3px);
+}
+
+.game-card-link {
+  color: inherit;
+  display: block;
+  text-decoration: none;
 }
 
 .game-cover {
@@ -254,15 +298,26 @@ onMounted(() => {
 }
 
 .add-game-icon {
-  background: #fff;
-  border-radius: 50%;
-  color: #263d9e;
-  font-size: 1.15rem;
-  padding: 0.3rem;
+  --background: #fff;
+  --background-activated: #e8ebfa;
+  --background-hover: #f2f4ff;
+  --border-radius: 50%;
+  --color: #263d9e;
+  --padding-bottom: 0;
+  --padding-end: 0;
+  --padding-start: 0;
+  --padding-top: 0;
+  height: 2.2rem;
+  margin: 0;
   position: absolute;
   right: 0.75rem;
   top: 0.75rem;
+  width: 2.2rem;
   z-index: 2;
+}
+
+.add-game-icon ion-icon {
+  font-size: 1.15rem;
 }
 
 .cover-orb {
