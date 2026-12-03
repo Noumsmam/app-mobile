@@ -81,7 +81,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useUser } from '../composables/useUser';
 import type { User, Jeu } from '../types/flash';
-import { getJeux } from '../services/api';
+import { getJeux } from '../services/firestore';
 import { formatAriary } from '../utils/format';
 
 const router = useRouter();

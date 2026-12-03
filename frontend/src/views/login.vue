@@ -50,8 +50,8 @@
               <p>Connectez-vous pour retrouver votre espace de jeu.</p>
             </div>
 
-            <form class="login-form" @submit.prevent>
-              <label class="field-label" for="email">Adresse e-mail ou identifiant</label>
+            <form class="login-form" @submit.prevent="testLogin">
+              <label class="field-label" for="email">Adresse e-mail</label>
               <ion-input
                 id="email"
                 v-model="email"
@@ -62,7 +62,17 @@
                 required
               />
 
-              <ion-button class="submit-button" type="submit" expand="block" @click="testLogin">
+              <label class="field-label password-label" for="password">Mot de passe</label>
+              <ion-input
+                id="password"
+                v-model="password"
+                class="login-input"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+
+              <ion-button class="submit-button" type="submit" expand="block">
                 Se connecter
                 <span class="button-arrow" aria-hidden="true">→</span>
               </ion-button>
@@ -90,11 +100,11 @@
 import { IonButton, IonContent, IonInput, IonPage, toastController } from '@ionic/vue';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { getUtilisateurs, getUtilisateurByEmail } from '@/services/api';
-import type { User } from '../types/flash';
+import { loginUtilisateur } from '@/services/firestore';
 import { useUser } from '../composables/useUser';
 
 const email = ref('');
+const password = ref('');
 
 const router = useRouter();
 
@@ -102,19 +112,15 @@ const { user } = useUser();
 
 async function testLogin() {
   try {
-    const utilisateurs: User | null = await getUtilisateurByEmail(email.value);
-    if (utilisateurs) {
-      user.value = utilisateurs;
-      router.push({ name: 'home' });
-    } else {
-      const toast = await toastController.create({
-        message: 'Utilisateur non trouvé',
-        duration: 1500, position: 'top', color: 'danger',
-      });
-      await toast.present();
-    }
+    const loggedInUser = await loginUtilisateur(email.value, password.value);
+    user.value = loggedInUser;
+    await router.push({ name: 'home' });
   } catch (error) {
-    console.error('Erreur lors de la récupération des utilisateurs :', error);
+    const toast = await toastController.create({
+      message: error instanceof Error ? error.message : 'Échec de la connexion.',
+      duration: 2000, position: 'top', color: 'danger',
+    });
+    await toast.present();
   }
 }
 

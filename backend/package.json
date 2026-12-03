@@ -5,10 +5,16 @@
   "type": "module",
   "description": "Mini-API Flash connectée à Firebase",
   "scripts": {
-    "start": "node server.js",
-    "start:v2": "node server.js --v2"
+    "build:firebase": "tsc --project tsconfig.json",
+    "start": "npm run build:firebase && node server.js",
+    "start:v2": "npm run build:firebase && node server.js --v2"
   },
   "dependencies": {
-    "firebase-admin": "^13.5.0"
+    "dotenv": "^16.4.7",
+    "firebase": "^11.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.30",
+    "typescript": "^5.9.3"
   }
 }

@@ -25,9 +25,9 @@ const router = createRouter({
       path: '/home',
       name: 'home',
       component: HelloView,
-      beforeEnter: () => {
-        const { user } = useUser();
-        return user.value ? true : { name: 'login' };
+      beforeEnter: async () => {
+        const { restoreUserSession } = useUser();
+        return (await restoreUserSession()) ? true : { name: 'login' };
       },
     },
   ],

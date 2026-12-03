@@ -47,7 +47,7 @@
               <p>Inscrivez-vous pour rejoindre votre univers de jeu.</p>
             </div>
 
-            <form class="signup-form" @submit.prevent>
+            <form class="signup-form" @submit.prevent="inscrire">
               <label class="field-label" for="username">Nom d’utilisateur</label>
               <ion-input
                 id="username"
@@ -70,7 +70,19 @@
                 required
               />
 
-              <ion-button class="submit-button" type="submit" expand="block" @click="inscrire">
+              <label class="field-label email-label" for="password">Mot de passe</label>
+              <ion-input
+                id="password"
+                v-model="password"
+                class="signup-input"
+                type="password"
+                autocomplete="new-password"
+                :minlength="6"
+                placeholder="6 caractères minimum"
+                required
+              />
+
+              <ion-button class="submit-button" type="submit" expand="block">
                 Créer mon compte
                 <span class="button-arrow" aria-hidden="true">→</span>
               </ion-button>
@@ -98,7 +110,7 @@
 import { IonButton, IonContent, IonInput, IonPage, toastController } from '@ionic/vue';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { createUtilisateur } from '../services/api';
+import { createUtilisateur } from '../services/firestore';
 import type { User } from '../types/flash';
 import { useUser } from '../composables/useUser'
 
@@ -108,9 +120,10 @@ const { setUser } = useUser();
 
 const username = ref('');
 const email = ref('');
+const password = ref('');
 
 async function inscrire() {
-  if (!username.value || !email.value) {
+  if (!username.value.trim() || !email.value.trim() || !password.value) {
     const toast = await toastController.create({
         message: 'Veuillez remplir tous les champs.',
         duration: 1500, position: 'top', color: 'danger',
@@ -120,7 +133,7 @@ async function inscrire() {
   }
 
   try {
-    const newUser: User = await createUtilisateur(username.value, email.value);
+    const newUser: User = await createUtilisateur(username.value, email.value, password.value);
     if (newUser) {
       setUser(newUser);
       const toast = await toastController.create({

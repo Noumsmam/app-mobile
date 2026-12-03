@@ -1,5 +1,5 @@
 export interface User {
-  id?: number;
+  id: string;
   username: string;
   email: string;
 }
@@ -16,7 +16,7 @@ export interface Categorie {
 }
 
 export interface Jeu{
-  id: number;
+  id: number | string;
   libelle: string;
   categorie: Categorie;
   prix: string;

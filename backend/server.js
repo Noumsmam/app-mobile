@@ -1,6 +1,16 @@
 import http from 'node:http';
 import { URL } from 'node:url';
-import { db } from './firebase.js';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  where,
+} from 'firebase/firestore';
+import { db } from './dist/firebase.js';
 
 const PORT = process.env.PORT || 3000;
 const LATENCE_MS = Number(process.env.LATENCE_MS || 300); // simule un réseau mobile
@@ -53,13 +63,15 @@ function serialiserDocument(snapshot) {
 }
 
 async function trouverDocument(collectionName, id) {
-  const document = await db.collection(collectionName).doc(id).get();
+  const document = await getDoc(doc(db, collectionName, id));
   if (document.exists()) return serialiserDocument(document);
 
   const idNumerique = Number(id);
   if (!Number.isFinite(idNumerique)) return null;
 
-  const resultats = await db.collection(collectionName).where('id', '==', idNumerique).limit(1).get();
+  const resultats = await getDocs(
+    query(collection(db, collectionName), where('id', '==', idNumerique), limit(1)),
+  );
   return resultats.empty ? null : serialiserDocument(resultats.docs[0]);
 }
 
@@ -92,10 +104,10 @@ async function router(req, res) {
   // GET /api/utilisateurs       ?email='alice'
   if (m === 'GET' && chemin === '/api/utilisateurs') {
     const email = url.searchParams.get('email');
-    const utilisateurs = db.collection(COLLECTION_UTILISATEURS);
+    const utilisateurs = collection(db, COLLECTION_UTILISATEURS);
     const resultat = email
-      ? await utilisateurs.where('email', '==', email).get()
-      : await utilisateurs.get();
+      ? await getDocs(query(utilisateurs, where('email', '==', email)))
+      : await getDocs(utilisateurs);
     const retour = resultat.docs.map(serialiserDocument);
     return envoyer(res, 200, retour);
   }
@@ -104,23 +116,25 @@ async function router(req, res) {
   if (m === 'POST' && chemin === '/api/utilisateurs') {
     const corps = await lireCorps(req);
     if (!corps || !corps.username || !corps.email) return envoyer(res, 400, { message: 'Corps invalide.' });
-    const utilisateursExistant = await db
-      .collection(COLLECTION_UTILISATEURS)
-      .where('email', '==', corps.email)
-      .limit(1)
-      .get();
+    const utilisateursExistant = await getDocs(
+      query(
+        collection(db, COLLECTION_UTILISATEURS),
+        where('email', '==', corps.email),
+        limit(1),
+      ),
+    );
     if (!utilisateursExistant.empty) {
       return envoyer(res, 409, { message: `Utilisateur avec email ${corps.email} existe déjà.` });
     }
     const donneesUtilisateur = { username: corps.username, email: corps.email };
-    const reference = await db.collection(COLLECTION_UTILISATEURS).add(donneesUtilisateur);
+    const reference = await addDoc(collection(db, COLLECTION_UTILISATEURS), donneesUtilisateur);
     const user = { id: reference.id, ...donneesUtilisateur };
     return envoyer(res, 201, user);
   }
 
   // GET /api/jeux
   if (m === 'GET' && chemin === '/api/jeux') {
-    const resultats = await db.collection(COLLECTION_JEUX).get();
+    const resultats = await getDocs(collection(db, COLLECTION_JEUX));
     return envoyer(res, 200, resultats.docs.map(serialiserDocument));
   }
 
