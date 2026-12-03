@@ -2,9 +2,13 @@
   "name": "flash-api",
   "version": "1.0.0",
   "private": true,
-  "description": "Mini-API Flash pour le TP Ionic (aucune dépendance)",
+  "type": "module",
+  "description": "Mini-API Flash connectée à Firebase",
   "scripts": {
     "start": "node server.js",
     "start:v2": "node server.js --v2"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.5.0"
   }
 }

@@ -1,19 +1,11 @@
-/*
- * Mini-API « Gargote » pour le TP Ionic.
- * Aucune dépendance : lancer avec   node server.js
- * Écoute sur http://localhost:3000/api
- *
- * Les données vivent en mémoire : un redémarrage remet tout à zéro.
- *
- * ATTENTION, comme une vraie API branchée sur PostgreSQL, les montants
- * arrivent sous forme de CHAÎNES ("5000.00") et non de nombres.
- * C'est volontaire : vous verrez pourquoi dans la fiche 05.
- */
-const http = require('http');
-const { URL } = require('url');
+import http from 'node:http';
+import { URL } from 'node:url';
+import { db } from './firebase.js';
 
 const PORT = process.env.PORT || 3000;
 const LATENCE_MS = Number(process.env.LATENCE_MS || 300); // simule un réseau mobile
+const COLLECTION_UTILISATEURS = 'user';
+const COLLECTION_JEUX = 'jeux';
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
@@ -27,25 +19,6 @@ const API_VERSION = process.argv.includes('--v2') ? '2' : '1';
 /* ------------------------------------------------------------------ */
 /*  Données                                                            */
 /* ------------------------------------------------------------------ */
-
-const utilisateurs = [
-  { id: 1, username: 'alice', email: 'alice@example.com' },
-  { id: 2, username: 'bob', email: 'bob@example.com' },
-  { id: 3, username: 'charlie', email: 'charlie@example.com' },
-];
-const categories = [
-  { id: 1, nom: 'Action' },
-  { id: 2, nom: 'Aventure' },
-  { id: 3, nom: 'RPG' },
-];
-
-const jeux = [
-  { id: 1, libelle: 'The Legend of Zelda: Breath of the Wild', categorie: categories[1], prix: '5000.00', coverTitle: 'Zelda' },
-  { id: 2, libelle: 'God of War', categorie: categories[0], prix: '4500.00', coverTitle: 'God of War' },
-  { id: 3, libelle: 'Red Dead Redemption 2', categorie: categories[1], prix: '5500.00', coverTitle: 'RDR2' },
-  { id: 4, libelle: 'Super Mario Odyssey', categorie: categories[1], prix: '4800.00', coverTitle: 'Mario' },
-  { id: 5, libelle: 'The Witcher 3: Wild Hunt', categorie: categories[2], prix: '6000.00', coverTitle: 'Witcher 3' },
-];
 
 /* ------------------------------------------------------------------ */
 /*  Outils                                                             */
@@ -63,14 +36,31 @@ function envoyer(res, statut, donnees) {
 }
 
 function lireCorps(req) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let brut = '';
     req.on('data', (morceau) => (brut += morceau));
+    req.on('error', reject);
     req.on('end', () => {
       if (!brut) return resolve({});
       try { resolve(JSON.parse(brut)); } catch { resolve(null); }
     });
   });
+}
+
+function serialiserDocument(snapshot) {
+  const donnees = snapshot.data();
+  return { ...donnees, id: donnees.id ?? snapshot.id };
+}
+
+async function trouverDocument(collectionName, id) {
+  const document = await db.collection(collectionName).doc(id).get();
+  if (document.exists()) return serialiserDocument(document);
+
+  const idNumerique = Number(id);
+  if (!Number.isFinite(idNumerique)) return null;
+
+  const resultats = await db.collection(collectionName).where('id', '==', idNumerique).limit(1).get();
+  return resultats.empty ? null : serialiserDocument(resultats.docs[0]);
 }
 
 
@@ -93,8 +83,8 @@ async function router(req, res) {
 
   // GET /api/utilisateurs/:id
   if (m === 'GET' && chemin.startsWith('/api/utilisateurs/')) {
-    const id = Number(chemin.split('/').pop());
-    const user = utilisateurs.find((u) => u.id === id);
+    const id = chemin.split('/').pop();
+    const user = await trouverDocument(COLLECTION_UTILISATEURS, id);
     if (!user) return envoyer(res, 404, { message: `Utilisateur ${id} non trouvé.` });
     return envoyer(res, 200, user);
   }
@@ -102,7 +92,11 @@ async function router(req, res) {
   // GET /api/utilisateurs       ?email='alice'
   if (m === 'GET' && chemin === '/api/utilisateurs') {
     const email = url.searchParams.get('email');
-    const retour = email ? utilisateurs.filter((u) => u.email === email) : utilisateurs;
+    const utilisateurs = db.collection(COLLECTION_UTILISATEURS);
+    const resultat = email
+      ? await utilisateurs.where('email', '==', email).get()
+      : await utilisateurs.get();
+    const retour = resultat.docs.map(serialiserDocument);
     return envoyer(res, 200, retour);
   }
 
@@ -110,24 +104,30 @@ async function router(req, res) {
   if (m === 'POST' && chemin === '/api/utilisateurs') {
     const corps = await lireCorps(req);
     if (!corps || !corps.username || !corps.email) return envoyer(res, 400, { message: 'Corps invalide.' });
-    if (utilisateurs.some((u) => u.email === corps.email)) {
+    const utilisateursExistant = await db
+      .collection(COLLECTION_UTILISATEURS)
+      .where('email', '==', corps.email)
+      .limit(1)
+      .get();
+    if (!utilisateursExistant.empty) {
       return envoyer(res, 409, { message: `Utilisateur avec email ${corps.email} existe déjà.` });
     }
-    const id = utilisateurs.length ? Math.max(...utilisateurs.map((u) => u.id)) + 1 : 1;
-    const user = { id, username: corps.username, email: corps.email };
-    utilisateurs.push(user);
+    const donneesUtilisateur = { username: corps.username, email: corps.email };
+    const reference = await db.collection(COLLECTION_UTILISATEURS).add(donneesUtilisateur);
+    const user = { id: reference.id, ...donneesUtilisateur };
     return envoyer(res, 201, user);
   }
 
   // GET /api/jeux
   if (m === 'GET' && chemin === '/api/jeux') {
-    return envoyer(res, 200, jeux);
+    const resultats = await db.collection(COLLECTION_JEUX).get();
+    return envoyer(res, 200, resultats.docs.map(serialiserDocument));
   }
 
   // GET /api/jeux/:id
   if (m === 'GET' && chemin.startsWith('/api/jeux/')) {
-    const id = Number(chemin.split('/').pop());
-    const jeu = jeux.find((j) => j.id === id);
+    const id = chemin.split('/').pop();
+    const jeu = await trouverDocument(COLLECTION_JEUX, id);
     if (!jeu) return envoyer(res, 404, { message: `Jeu ${id} non trouvé.` });
     return envoyer(res, 200, jeu);
   }
