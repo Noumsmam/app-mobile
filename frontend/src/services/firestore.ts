@@ -10,9 +10,9 @@ import {
   getDoc,
   getDocs,
   query,
-  setDoc,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
@@ -22,6 +22,7 @@ import { auth, authPersistenceReady, db } from './firebase';
 const COLLECTION_UTILISATEURS = 'user';
 const COLLECTION_JEUX = 'jeux';
 const COLLECTION_CATEGORIES = 'categorie';
+const COLLECTION_SOLDES = 'user_solde';
 
 const messagesErreurFirebase: Record<string, string> = {
   'auth/email-already-in-use': 'Cette adresse e-mail est déjà utilisée.',
@@ -171,17 +172,26 @@ export async function createUtilisateur(
     email: credential.user.email ?? adresse,
   };
 
+  const soldeRef = doc(collection(db, COLLECTION_SOLDES));
+  const batch = writeBatch(db);
+  batch.set(doc(db, COLLECTION_UTILISATEURS, credential.user.uid), {
+    username: user.username,
+    email: user.email,
+  });
+  batch.set(soldeRef, {
+    id: soldeRef.id,
+    id_user: credential.user.uid,
+    solde: '0',
+  });
+
   try {
-    await setDoc(doc(db, COLLECTION_UTILISATEURS, credential.user.uid), {
-      username: user.username,
-      email: user.email,
-    });
+    await batch.commit();
   } catch (error) {
     try {
       await deleteUser(credential.user);
     } catch (cleanupError) {
       throw new Error(
-        `Le profil Firestore n’a pas été créé et le compte Auth n’a pas pu être annulé : ${messageErreur(cleanupError)}`,
+        `Le profil et le solde Firestore n’ont pas été créés, et le compte Auth n’a pas pu être annulé : ${messageErreur(cleanupError)}`,
       );
     }
     throw new Error(messageErreur(error));

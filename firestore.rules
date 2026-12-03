@@ -26,6 +26,12 @@ service cloud.firestore {
     match /user_solde/{soldeId} {
       allow get, list: if request.auth != null
         && resource.data.id_user == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['id', 'id_user', 'solde'])
+        && request.resource.data.keys().hasAll(['id', 'id_user', 'solde'])
+        && request.resource.data.id == soldeId
+        && request.resource.data.id_user == request.auth.uid
+        && request.resource.data.solde == '0';
       allow update: if request.auth != null
         && resource.data.id_user == request.auth.uid
         && request.resource.data.id_user == resource.data.id_user
