@@ -6,7 +6,7 @@ export interface User {
 
 export interface UserSolde {
   id: number;
-  userId: number;
+  user: User;
   solde: number;
 }
 
@@ -21,4 +21,18 @@ export interface Jeu{
   categorie: Categorie;
   prix: string;
   coverTitle: string;
+}
+
+export interface Panier {
+  id: number;
+  user: User;
+  date: string;
+}
+
+export interface PanierLigne {
+  id: number;
+  panier: Panier;
+  jeu: Jeu;
+  quantite: number;
+  prixTotal: string;
 }

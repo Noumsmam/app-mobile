@@ -9,15 +9,19 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
+  updateDoc,
+  where,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import type { Jeu, User } from '../types/flash';
+import type { Categorie, Jeu, User } from '../types/flash';
 import { auth, authPersistenceReady, db } from './firebase';
 
 const COLLECTION_UTILISATEURS = 'user';
 const COLLECTION_JEUX = 'jeux';
+const COLLECTION_CATEGORIES = 'categorie';
 
 const messagesErreurFirebase: Record<string, string> = {
   'auth/email-already-in-use': 'Cette adresse e-mail est déjà utilisée.',
@@ -48,20 +52,81 @@ function toUser(id: string, data: DocumentData): User {
   return { id, username: data.username, email: data.email };
 }
 
-function toJeu(snapshot: QueryDocumentSnapshot<DocumentData>): Jeu {
+function toCategorie(id: string, data: DocumentData): Categorie {
+  const categorieId = data.id ?? Number(id);
+  if (
+    (typeof categorieId !== 'number' && typeof categorieId !== 'string') ||
+    !Number.isFinite(Number(categorieId)) ||
+    typeof data.nom !== 'string'
+  ) {
+    throw new Error("Un document catégorie Firestore n'a pas le format attendu.");
+  }
+  return { id: Number(categorieId), nom: data.nom };
+}
+
+export async function getCategorieByid(id: string | number): Promise<Categorie | null> {
+  const document = await getDoc(doc(db, 'categorie', String(id)));
+  if (document.exists()) {
+    return toCategorie(document.id, document.data());
+  }
+
+  const idNumber = Number(id);
+  const idsARechercher: Array<string | number> = [id];
+  if (Number.isFinite(idNumber) && idNumber !== id) {
+    idsARechercher.push(idNumber);
+  }
+
+  for (const idRecherche of idsARechercher) {
+    const result = await getDocs(
+      query(collection(db, 'categorie'), where('id', '==', idRecherche)),
+    );
+    if (!result.empty) {
+      const categorie = result.docs[0];
+      return toCategorie(categorie.id, categorie.data());
+    }
+  }
+
+  return null;
+}
+
+async function toJeu(snapshot: QueryDocumentSnapshot<DocumentData>): Promise<Jeu> {
   const data = snapshot.data();
-  const categorie = data.categorie;
+  const categorieBrute = data.categorie ?? data.id_categorie;
 
   if (
     typeof data.libelle !== 'string' ||
     typeof data.prix !== 'string' ||
-    typeof data.coverTitle !== 'string' ||
-    typeof categorie !== 'object' ||
-    categorie === null ||
-    typeof categorie.id !== 'number' ||
-    typeof categorie.nom !== 'string'
+    typeof data.coverTitle !== 'string'
   ) {
     throw new Error("Un document jeu Firestore n'a pas le format attendu.");
+  }
+
+  let categorie: Categorie | null = null;
+  if (
+    typeof categorieBrute === 'object' &&
+    categorieBrute !== null &&
+    typeof categorieBrute.nom === 'string' &&
+    Number.isFinite(Number(categorieBrute.id))
+  ) {
+    categorie = { id: Number(categorieBrute.id), nom: categorieBrute.nom };
+  } else {
+    const categorieId =
+      typeof categorieBrute === 'string' || typeof categorieBrute === 'number'
+        ? categorieBrute
+        : typeof categorieBrute === 'object' &&
+            categorieBrute !== null &&
+            'id' in categorieBrute &&
+            (typeof categorieBrute.id === 'string' || typeof categorieBrute.id === 'number')
+          ? categorieBrute.id
+          : null;
+
+    if (categorieId !== null) {
+      categorie = await getCategorieByid(categorieId);
+    }
+  }
+
+  if (!categorie) {
+    throw new Error(`La catégorie du jeu "${data.libelle}" est introuvable ou invalide.`);
   }
 
   return {
@@ -69,7 +134,7 @@ function toJeu(snapshot: QueryDocumentSnapshot<DocumentData>): Jeu {
     libelle: data.libelle,
     prix: data.prix,
     coverTitle: data.coverTitle,
-    categorie: { id: categorie.id, nom: categorie.nom },
+    categorie,
   };
 }
 
@@ -153,5 +218,37 @@ export async function loginUtilisateur(email: string, password: string): Promise
 
 export async function getJeux(): Promise<Jeu[]> {
   const result = await getDocs(collection(db, COLLECTION_JEUX));
-  return result.docs.map(toJeu);
+  return Promise.all(result.docs.map(toJeu));
+}
+
+async function getSoldeDocumentByUserId(
+  id_user: string,
+): Promise<QueryDocumentSnapshot<DocumentData>> {
+  const result = await getDocs(
+    query(collection(db, 'user_solde'), where('id_user', '==', id_user)),
+  );
+  if (result.empty) {
+    throw new Error('Le solde de l’utilisateur n’a pas été trouvé.');
+  }
+  if (result.size > 1) {
+    throw new Error('Plusieurs soldes correspondent à cet utilisateur.');
+  }
+  return result.docs[0];
+}
+
+export async function getSoldeByUserId(id_user: string): Promise<number> {
+  const soldeDoc = await getSoldeDocumentByUserId(id_user);
+  const solde = soldeDoc.data().solde;
+  if (typeof solde !== 'string' || solde.trim() === '' || !Number.isFinite(Number(solde))) {
+    throw new Error('Le solde de l’utilisateur n’a pas le format attendu.');
+  }
+  return Number(solde);
+}
+
+export async function updateSoldeByUserId(id_user: string, newSolde: number): Promise<void> {
+  if (!Number.isFinite(newSolde) || newSolde < 0) {
+    throw new Error('Le nouveau solde doit être un nombre positif ou nul.');
+  }
+  const soldeDoc = await getSoldeDocumentByUserId(id_user);
+  await updateDoc(soldeDoc.ref, { solde: String(newSolde) });
 }

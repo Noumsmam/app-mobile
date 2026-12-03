@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import HelloView from '@/views/HelloView.vue';
+import CartView from '@/views/CartView.vue';
 import LoginView from '@/views/login.vue';
+import ProfileView from '@/views/ProfileView.vue';
 import SignupView from '@/views/signup.vue';
 import { useUser } from '@/composables/useUser';
 
@@ -25,9 +27,27 @@ const router = createRouter({
       path: '/home',
       name: 'home',
       component: HelloView,
-      beforeEnter: async () => {
-        const { restoreUserSession } = useUser();
-        return (await restoreUserSession()) ? true : { name: 'login' };
+      beforeEnter: () => {
+        const { user } = useUser();
+        return user.value ? true : { name: 'login' };
+      },
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: ProfileView,
+      beforeEnter: () => {
+        const { user } = useUser();
+        return user.value ? true : { name: 'login' };
+      },
+    },
+    {
+      path: '/cart',
+      name: 'cart',
+      component: CartView,
+      beforeEnter: () => {
+        const { user } = useUser();
+        return user.value ? true : { name: 'login' };
       },
     },
   ],

@@ -2,39 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <div class="home-page">
-        <header class="topbar">
-          <router-link class="brand" to="/home" aria-label="Flash Store, accueil">
-            <span class="brand-mark" aria-hidden="true">F</span>
-            <span>FLASH<span class="brand-light">STORE</span></span>
-          </router-link>
-
-          <div class="topbar-actions">
-            <div class="profile-wrapper">
-              <ion-button
-                class="profile-button"
-                fill="clear"
-                :aria-expanded="profileOpen"
-                aria-controls="profile-menu"
-                @click="profileOpen = !profileOpen"
-              >
-                <ion-icon :icon="personCircleOutline" aria-hidden="true" />
-                <span>Profil</span>
-              </ion-button>
-              <div v-if="profileOpen" id="profile-menu" class="profile-menu">
-                <strong>{{ user?.username }}</strong>
-                <span>{{ user?.email }}</span>
-              </div>
-            </div>
-            <ion-button
-              class="logout-button"
-              fill="clear"
-              aria-label="Se déconnecter"
-              @click="deconnecter"
-            >
-              <ion-icon :icon="logOutOutline" aria-hidden="true" />
-            </ion-button>
-          </div>
-        </header>
+        <AppTopbar />
 
         <main class="home-content">
           <section class="welcome-section">
@@ -75,18 +43,15 @@
 </template>
 
 <script setup lang="ts">
-import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/vue';
-import { logOutOutline, personCircleOutline } from 'ionicons/icons';
-import { ref, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { IonContent, IonPage } from '@ionic/vue';
+import { onMounted, ref } from 'vue';
+import AppTopbar from '../components/AppTopbar.vue';
 import { useUser } from '../composables/useUser';
-import type { User, Jeu } from '../types/flash';
+import type { Jeu } from '../types/flash';
 import { getJeux } from '../services/firestore';
 import { formatAriary } from '../utils/format';
 
-const router = useRouter();
-const { user, setUser } = useUser();
-const profileOpen = ref(false);
+const { user } = useUser();
 const games = ref<Jeu[]>([]);
 const coverColors = ['cover-blue', 'cover-pink', 'cover-gold', 'cover-green', 'cover-violet', 'cover-orange'] as const;
 
@@ -97,11 +62,6 @@ async function toutGames() {
   } catch (error) {
     console.error('Erreur lors de la récupération des jeux :', error);
   }
-}
-
-function deconnecter() {
-  setUser(null);
-  router.replace({ name: 'login' });
 }
 
 onMounted(() => {
@@ -115,102 +75,6 @@ onMounted(() => {
   color: #141a2b;
   font-family: Inter, "Segoe UI", sans-serif;
   min-height: 100%;
-}
-
-.topbar {
-  align-items: center;
-  background: linear-gradient(110deg, #0d1532, #172d70);
-  box-shadow: 0 0.6rem 2rem rgb(18 31 76 / 14%);
-  display: flex;
-  justify-content: space-between;
-  min-height: 5rem;
-  padding: 0 clamp(1.25rem, 6vw, 6rem);
-}
-
-.brand {
-  align-items: center;
-  color: #fff;
-  display: inline-flex;
-  font-size: 1rem;
-  font-weight: 800;
-  gap: 0.65rem;
-  letter-spacing: 0.09em;
-  text-decoration: none;
-}
-
-.brand-mark {
-  align-items: center;
-  background: #fff;
-  border-radius: 0.75rem;
-  color: #17285f;
-  display: inline-flex;
-  font-size: 1.2rem;
-  height: 2.2rem;
-  justify-content: center;
-  letter-spacing: -0.08em;
-  width: 2.2rem;
-}
-
-.brand-light {
-  font-weight: 400;
-  opacity: 0.74;
-}
-
-.topbar-actions {
-  align-items: center;
-  display: flex;
-  gap: 0.5rem;
-}
-
-.profile-wrapper {
-  position: relative;
-}
-
-.profile-button,
-.logout-button {
-  --color: #fff;
-  --color-activated: #cbd4ff;
-  margin: 0;
-}
-
-.profile-button {
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-transform: none;
-}
-
-.profile-button ion-icon {
-  font-size: 1.35rem;
-  margin-right: 0.35rem;
-}
-
-.logout-button ion-icon {
-  font-size: 1.3rem;
-}
-
-.profile-menu {
-  background: #fff;
-  border: 1px solid #e6e9f1;
-  border-radius: 0.8rem;
-  box-shadow: 0 1rem 2.5rem rgb(20 26 43 / 16%);
-  display: grid;
-  gap: 0.35rem;
-  min-width: 13rem;
-  padding: 1rem;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.6rem);
-  z-index: 3;
-}
-
-.profile-menu strong {
-  color: #151a2b;
-  font-size: 0.85rem;
-}
-
-.profile-menu span {
-  color: #777e90;
-  font-size: 0.72rem;
 }
 
 .home-content {
@@ -433,26 +297,6 @@ onMounted(() => {
 }
 
 @media (max-width: 480px) {
-  .topbar {
-    min-height: 4.5rem;
-    padding: 0 1rem;
-  }
-
-  .brand {
-    font-size: 0.85rem;
-    gap: 0.5rem;
-  }
-
-  .brand-mark {
-    border-radius: 0.6rem;
-    height: 1.9rem;
-    width: 1.9rem;
-  }
-
-  .profile-button {
-    font-size: 0.72rem;
-  }
-
   .home-content {
     padding: 2rem 1rem;
   }
