@@ -25,6 +25,7 @@
                 <div class="game-cover" :class="coverColors[index % coverColors.length]">
                   <span class="game-cover-title">{{ game.coverTitle }}</span>
                   <span class="cover-orb" aria-hidden="true"></span>
+                  <ion-icon class="add-game-icon" :icon="addOutline" aria-hidden="true" />
                 </div>
                 <div class="game-info">
                   <div>
@@ -43,7 +44,8 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonPage } from '@ionic/vue';
+import { IonContent, IonIcon, IonPage } from '@ionic/vue';
+import { addOutline } from 'ionicons/icons';
 import { onMounted, ref } from 'vue';
 import AppTopbar from '../components/AppTopbar.vue';
 import { useUser } from '../composables/useUser';
@@ -249,6 +251,18 @@ onMounted(() => {
   letter-spacing: 0.045em;
   line-height: 0.95;
   white-space: pre-line;
+}
+
+.add-game-icon {
+  background: #fff;
+  border-radius: 50%;
+  color: #263d9e;
+  font-size: 1.15rem;
+  padding: 0.3rem;
+  position: absolute;
+  right: 0.75rem;
+  top: 0.75rem;
+  z-index: 2;
 }
 
 .cover-orb {
