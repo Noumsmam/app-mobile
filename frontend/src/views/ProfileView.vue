@@ -40,20 +40,18 @@
               <div class="recharge-heading">
                 <p class="eyebrow">AJOUTER DES FONDS</p>
                 <h2>Recharger mon solde</h2>
-                <p>Choisissez le montant à ajouter à votre porte-monnaie.</p>
+                <p>Saisissez votre code de recharge pour créditer votre porte-monnaie.</p>
               </div>
 
               <form class="recharge-form" @submit.prevent="recharger">
-                <label class="field-label" for="montant">Montant à recharger (Ar)</label>
+                <label class="field-label" for="code">Code de recharge</label>
                 <ion-input
-                  id="montant"
-                  v-model="montant"
+                  id="code"
+                  v-model="code"
                   class="recharge-input"
-                  type="number"
-                  inputmode="numeric"
-                  min="1"
-                  step="1"
-                  placeholder="Ex. 10 000"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Saisissez votre code"
                   required
                 />
                 <p v-if="message" class="form-message" :class="{ 'is-error': erreur }" role="status">
@@ -77,12 +75,12 @@ import { ref, onMounted } from 'vue';
 import AppTopbar from '../components/AppTopbar.vue';
 import { formatAriary } from '../utils/format';
 import { useUser } from '../composables/useUser';
-import { getSoldeByUserId, updateSoldeByUserId } from '../services/firestore';
+import { getSoldeByUserId, updateSoldeByUserId, getCodeRechargeByCode } from '../services/firestore';
 
 const { user } = useUser();
 
 const solde = ref(0);
-const montant = ref('');
+const code = ref('');
 const message = ref('');
 const erreur = ref(false);
 
@@ -102,19 +100,23 @@ async function recupererSolde() {
 async function recharger() {
   if (user.value) {
     try {
-      await updateSoldeByUserId(user.value.id.toString(), Number(solde.value) + Number(montant.value));
+      const valeurRecharge = await getCodeRechargeByCode(code.value.trim());
+      await updateSoldeByUserId(
+        user.value.id.toString(),
+        Number(solde.value) + valeurRecharge,
+      );
       const toast = await toastController.create({
-        message: `Votre solde a été rechargé de ${formatAriary(Number(montant.value))}.`,
+        message: `Votre solde a été rechargé de ${formatAriary(valeurRecharge)}.`,
         position: 'top',
         duration: 1500,
         color: 'success',
       });
       await toast.present();
       await recupererSolde();
-      montant.value = '';
+      code.value = '';
     } catch (error) {
       console.error('Erreur lors de la mise à jour du solde :', error);
-      message.value = 'Impossible de recharger le solde. Veuillez réessayer plus tard.';
+      message.value = `Le code que vous avez saisi est invalide . Veuillez vérifier et réessayer.`;
       erreur.value = true;
     }
   }

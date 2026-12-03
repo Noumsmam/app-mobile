@@ -36,3 +36,8 @@ export interface PanierLigne {
   quantite: number;
   prixTotal: string;
 }
+
+export interface codeRecharge {
+  code: string;
+  valeur: number;
+}

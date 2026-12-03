@@ -23,6 +23,7 @@ const COLLECTION_UTILISATEURS = 'user';
 const COLLECTION_JEUX = 'jeux';
 const COLLECTION_CATEGORIES = 'categorie';
 const COLLECTION_SOLDES = 'user_solde';
+const COLLECTION_CODES_RECHARGE = 'code_recharge';
 
 const messagesErreurFirebase: Record<string, string> = {
   'auth/email-already-in-use': 'Cette adresse e-mail est déjà utilisée.',
@@ -261,4 +262,17 @@ export async function updateSoldeByUserId(id_user: string, newSolde: number): Pr
   }
   const soldeDoc = await getSoldeDocumentByUserId(id_user);
   await updateDoc(soldeDoc.ref, { solde: String(newSolde) });
+}
+
+export async function getCodeRechargeByCode(code: string): Promise<number> {
+  const codeRechargeDoc = await getDoc(doc(db, COLLECTION_CODES_RECHARGE, code));
+  if (!codeRechargeDoc.exists()) {
+    throw new Error('Le code de recharge n’a pas été trouvé.');
+  }
+
+  const valeur = codeRechargeDoc.data().valeur;
+  if (typeof valeur !== 'number' || !Number.isFinite(valeur)) {
+    throw new Error('La valeur du code de recharge n’a pas le format attendu.');
+  }
+  return valeur;
 }

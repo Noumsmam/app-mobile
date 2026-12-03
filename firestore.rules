@@ -39,6 +39,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['solde']);
     }
 
+    match /code_recharge/{codeId} {
+      allow get: if request.auth != null;
+      allow list, create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
