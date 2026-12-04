@@ -79,6 +79,9 @@
                 <span>Total</span>
                 <strong>{{ formatAriary(total) }}</strong>
               </div>
+              <button class="checkout-button" type="button" @click="creerPanier">
+                Valider le panier
+              </button>
               <router-link class="checkout-button" to="/home">Continuer mes achats</router-link>
               <p class="secure-note">Paiement sécurisé avec votre solde Flash.</p>
             </aside>
@@ -90,16 +93,53 @@
 </template>
 
 <script setup lang="ts">
-import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/vue';
+import { IonButton, IonContent, IonIcon, IonPage, toastController } from '@ionic/vue';
 import { addOutline, removeOutline } from 'ionicons/icons';
 import AppTopbar from '../components/AppTopbar.vue';
 import { formatAriary } from '../utils/format';
 import { usePanier } from '@/composables/usePanier.ts';
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { createPanier, getSoldeByUserId, createPanierLigne, updateSoldeByUserId } from '../services/firestore.ts';
+import { useUser } from '../composables/useUser.ts';
 
 const { ajouterAuPanier, panierLignes, reduireQuantite, total, viderPanier } = usePanier();
+const { user } = useUser();
 
 const coverColors = ['cover-blue', 'cover-pink', 'cover-gold', 'cover-green', 'cover-violet', 'cover-orange'] as const;
 
+const router = useRouter();
+
+async function creerPanier() {
+  try {
+    const solde = await getSoldeByUserId(user.value?.id || '');
+    if (solde < total.value) {
+      const toast = await toastController.create({
+        message: 'Solde insuffisant pour valider le panier.',
+        duration: 2000,
+        position: 'bottom',
+      });
+      await toast.present();
+      return;
+    }
+    await updateSoldeByUserId(user.value?.id || '', solde - total.value);
+    const panierId = await createPanier(user.value?.id || '');
+    for (const item of panierLignes.value) {
+      await createPanierLigne(Number(item.jeu.id), panierId, item.prixTotal, item.quantite);
+    }
+    viderPanier();
+    const toast = await toastController.create({
+      message: 'Panier validé avec succès !',
+      duration: 2000,
+      position: 'top',
+      color: 'success',
+    });
+    await toast.present();
+    router.push({ name: 'home'});
+  } catch (error) {
+    console.error('Erreur lors de la création du panier :', error);
+  }
+}
 </script>
 
 <style scoped>

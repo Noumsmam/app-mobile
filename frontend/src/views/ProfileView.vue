@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { IonButton, IonContent, IonInput, IonPage, toastController } from '@ionic/vue';
+import { IonButton, IonContent, IonInput, IonPage, toastController, onIonViewWillEnter } from '@ionic/vue';
 import { ref, onMounted } from 'vue';
 import AppTopbar from '../components/AppTopbar.vue';
 import { formatAriary } from '../utils/format';
@@ -121,6 +121,9 @@ async function recharger() {
     }
   }
 }
+onIonViewWillEnter(() => {
+  recupererSolde();
+});
 onMounted(() => {
   recupererSolde();
 });

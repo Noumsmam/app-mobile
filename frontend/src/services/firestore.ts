@@ -10,9 +10,13 @@ import {
   getDoc,
   getDocs,
   query,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
+  orderBy,
+  limit,
+  Timestamp,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
@@ -24,6 +28,8 @@ const COLLECTION_JEUX = 'jeux';
 const COLLECTION_CATEGORIES = 'categorie';
 const COLLECTION_SOLDES = 'user_solde';
 const COLLECTION_CODES_RECHARGE = 'code_recharge';
+const COLLECTION_PANIERS = 'panier';
+const COLLECTION_LIGNES_PANIER = 'LignePanier';
 
 const messagesErreurFirebase: Record<string, string> = {
   'auth/email-already-in-use': 'Cette adresse e-mail est déjà utilisée.',
@@ -283,4 +289,76 @@ export async function getJeuById(id: string): Promise<Jeu | null> {
     return toJeu(document);
   }
   return null;
+}
+
+async function getDernierPanierId(): Promise<number> {
+  const result = await getDocs(
+    query(collection(db, COLLECTION_PANIERS), orderBy('id', 'desc'), limit(1)),
+  );
+  if (result.empty) {
+    return 0;
+  }
+
+  const dernierPanierData = result.docs[0].data();
+  const dernierPanierId = dernierPanierData.id;
+  if (typeof dernierPanierId !== 'number' || !Number.isSafeInteger(dernierPanierId)) {
+    throw new Error('L’identifiant du dernier panier n’a pas le format attendu.');
+  }
+  return dernierPanierId;
+}
+
+export async function createPanier(id_user: string): Promise<number> {
+  await authPersistenceReady;
+  if (!id_user || auth.currentUser?.uid !== id_user) {
+    throw new Error('Vous ne pouvez créer un panier que pour votre propre compte.');
+  }
+
+  const id = (await getDernierPanierId()) + 1;
+  const panierRef = doc(collection(db, COLLECTION_PANIERS));
+  await setDoc(panierRef, { id, date: Timestamp.now(), id_user });
+  return id;
+}
+
+async function getDernierLignePanierId(): Promise<number> {
+  const result = await getDocs(
+    query(collection(db, COLLECTION_LIGNES_PANIER), orderBy('id', 'desc'), limit(1)),
+  );
+  if (result.empty) {
+    return 0;
+  }
+
+  const dernierId = result.docs[0].data().id;
+  if (typeof dernierId !== 'number' || !Number.isSafeInteger(dernierId)) {
+    throw new Error('L’identifiant de la dernière ligne panier n’a pas le format attendu.');
+  }
+  return dernierId;
+}
+
+export async function createPanierLigne(
+  id_jeu: number,
+  id_panier: number,
+  prix_total: string,
+  quantite: number,
+): Promise<number> {
+  await authPersistenceReady;
+  if (!auth.currentUser) {
+    throw new Error('Vous devez être connecté pour ajouter une ligne au panier.');
+  }
+  if (!Number.isSafeInteger(id_jeu) || id_jeu <= 0) {
+    throw new Error('L’identifiant du jeu doit être un entier positif.');
+  }
+  if (!Number.isSafeInteger(id_panier) || id_panier <= 0) {
+    throw new Error('L’identifiant du panier doit être un entier positif.');
+  }
+  if (typeof prix_total !== 'string') {
+    throw new Error('Le prix total doit être une chaîne de caractères.');
+  }
+  if (!Number.isSafeInteger(quantite) || quantite <= 0) {
+    throw new Error('La quantité doit être un entier positif.');
+  }
+
+  const id = (await getDernierLignePanierId()) + 1;
+  const lignePanierRef = doc(db, COLLECTION_LIGNES_PANIER, String(id));
+  await setDoc(lignePanierRef, { id, id_jeu, id_panier, prix_total, quantite });
+  return id;
 }
